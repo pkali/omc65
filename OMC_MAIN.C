@@ -1885,7 +1885,7 @@ int checklabel(void)
     if (asmflg)                                          /* spr znacznika asemblacji warunkowej */
     {
       if (is_label((char *)bufor, lastchar, &lbv, adres, 1, inside_macro) &&
-          lbv != adres) /*gdy macrorozkaz to wszystkie sa localne*/
+          (uint16_t)lbv != adres) /*gdy macrorozkaz to wszystkie sa localne*/
         error("Phase error");
       /*wartosc etykiety jest rozna od wartosci w poprzednim
         przebiegu
