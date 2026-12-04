@@ -1099,9 +1099,11 @@ int adrmode(char first, char last)
   return 4;   /* aaaa */
 }
 
-char arglen(char first, char last)
+char arglen(char first, char last, const uint8_t *modes)
 /* dlugosc argumentu w bajtach (0, 1 lub 2).
    tryb bierze z adrmode; nieznana wartosc liczy sie jako 2.
+   strona zerowa jest krotka tylko gdy ten rozkaz ma taki opcode
+   (STA $10,Y jest absolutne).
 */
 {
   int16_t argval;
@@ -1121,7 +1123,7 @@ char arglen(char first, char last)
   case 6:
   case 8:
     end = (mode == 4) ? last : (char)(last - 2);
-    if (evaluate(first, end, &argval) && !(argval & 0xff00))
+    if (evaluate(first, end, &argval) && !(argval & 0xff00) && modes[mode + 1] != 0xff)
       return 1; /* strona zerowa */
     return 2;
   }
@@ -1930,6 +1932,8 @@ void getinstruction(void) {
     switch (len) {
     case 0: /* dlugosc nie znana*/
     {
+      char mnemcol;
+      mnemcol = i;
       while ((c = bufor[col]) == ' ' || c == tab)
         col++;
       if (c == crt || c == ';') {
@@ -1941,7 +1945,7 @@ void getinstruction(void) {
         col++;
       if (bufor[col - 1] == ' ')
         col--;
-      len = arglen(i, col) + 1;
+      len = arglen(i, col, mnemoniki[mnemnr(mnemcol)].modes) + 1;
     }
     default:
       adres += len;
