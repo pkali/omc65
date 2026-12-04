@@ -1,0 +1,131 @@
+ADBT =  $DBAF
+AUXBR = $AF
+BHLD1 = $B0
+BHLD2 = $B1
+CIX =   $F2
+CMPLTR = $A3E8
+CSTAD = $97
+EXPSX = $A2E1
+INBSS = $DBA1
+INBUFP = $F3
+INSEL = $A87A
+LBUFF = $0580
+NXTNAM = $A482
+RECNAM = $A454
+SAVTKN = $A2C4
+STMNUM = $B2
+STMTAB = $88
+TIX =   $AC
+TMVRER = $B92C
+VARN =  $D3
+VART =  $D2
+VNTD =  $84
+VNTP =  $82
+;
+    *=  $A320
+;
+;NUMber VARiable
+;
+NUMVAR LDA #$00
+    BEQ EXE
+;
+;STRing VARiable
+;
+STRVAR LDA #$80
+EXE STA VART
+    JSR INBSS
+    LDA CIX
+    STA TIX
+    JSR CMPLTR
+    BCS BAD
+    JSR EXPSX
+    LDA BHLD1
+    BEQ CCR
+    LDY STMNUM
+    LDA (INBUFP),Y
+    CMP #'0
+    BCC BAD
+CCR INC CIX
+    JSR CMPLTR
+    BCC CCR
+    JSR ADBT
+    BCC CCR
+    LDA (INBUFP),Y
+    CMP #'$
+    BEQ STR
+    BIT VART
+    BPL DIM
+BAD SEC
+    RTS
+STR BIT VART
+    BPL BAD
+    INY
+    BNE FND
+DIM LDA (INBUFP),Y
+    CMP #'(
+    BNE FND
+    INY
+    LDA #$40
+    ORA VART
+    STA VART
+FND LDA TIX
+    STA CIX
+    STY TIX
+    LDA VNTP+1
+    LDY VNTP
+    LDX #$00
+    JSR RECNAM
+NXT BCS NEW
+    CPX TIX
+    BEQ SAV
+    JSR NXTNAM
+    JMP NXT
+NEW SEC
+    LDA TIX
+    SBC CIX
+    STA CIX
+    TAY
+    LDX #VNTD
+    JSR INSEL
+    LDA AUXBR
+    STA VARN
+    LDY CIX
+    DEY
+    LDX TIX
+    DEX
+PUT LDA LBUFF,X
+    STA (CSTAD),Y
+    DEX
+    DEY
+    BPL PUT
+    LDY CIX
+    DEY
+    LDA (CSTAD),Y
+    ORA #$80
+    STA (CSTAD),Y
+    LDY #$08
+    LDX #STMTAB
+    JSR INSEL
+    INC BHLD2
+    LDY #$02
+    LDA #$00
+RST STA VART,Y
+    INY
+    CPY #$08
+    BCC RST
+    DEY
+GET LDA VART,Y
+    STA (CSTAD),Y
+    DEY
+    BPL GET
+SAV BIT VART
+    BVC BPS
+    DEC TIX
+BPS LDA TIX
+    STA CIX
+    LDA AUXBR
+    BMI ERR
+    ORA #$80
+    CLC
+    JMP SAVTKN
+ERR JMP TMVRER

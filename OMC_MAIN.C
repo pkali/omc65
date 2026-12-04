@@ -1099,29 +1099,34 @@ int adrmode(char first, char last)
   return 4;   /* aaaa */
 }
 
-char arglen(char first, char last)
-/* zwraca dlugosc (1 albo 2 bajty) argumentu
-   jezeli nie mozna wyznaczyc dlugosci to zwraca 2
+char arglen(char first, char last, const uint8_t *modes)
+/* dlugosc argumentu w bajtach (0, 1 lub 2).
+   tryb bierze z adrmode; nieznana wartosc liczy sie jako 2.
+   strona zerowa jest krotka tylko gdy ten rozkaz ma taki opcode
+   (STA $10,Y jest absolutne).
 */
 {
   int16_t argval;
+  char mode, end;
 
-  switch (bufor[first]) {
-  case '#':
-  case '(':
+  mode = adrmode(first, last);
+  switch (mode) {
+  case 2: /* akumulator */
+    return 0;
+  case 3: /* natychmiastowy */
+  case 10: /* (zp,x) */
+  case 11: /* (zp),y */
     return 1;
-  case 'a':
-  case 'A':
-    if ((last - first) == 1)
-      return 0;
-    // dodalej spr. ';' - poprawka bledu z lsr a i komentarzem
-    if (((last - first) == 2) && (bufor[last] == ' ') || bufor[last] == ';')
-      return 0;
+  case 12: /* (absolute) */
+    return 2;
+  case 4:
+  case 6:
+  case 8:
+    end = (mode == 4) ? last : (char)(last - 2);
+    if (evaluate(first, end, &argval) && !(argval & 0xff00) && modes[mode + 1] != 0xff)
+      return 1; /* strona zerowa */
+    return 2;
   }
-  if (evaluate(first, last, &argval)) /* jezeli mozna wyznaczyc wartosc */
-    if (!(argval & 0xff00))
-      return 1; /* strona zarowa */
-
   return 2;
 }
 char mnemnr(char first) {
@@ -1885,7 +1890,7 @@ int checklabel(void)
     if (asmflg)                                          /* spr znacznika asemblacji warunkowej */
     {
       if (is_label((char *)bufor, lastchar, &lbv, adres, 1, inside_macro) &&
-          lbv != adres) /*gdy macrorozkaz to wszystkie sa localne*/
+          (uint16_t)lbv != adres) /*gdy macrorozkaz to wszystkie sa localne*/
         error("Phase error");
       /*wartosc etykiety jest rozna od wartosci w poprzednim
         przebiegu
@@ -1927,18 +1932,20 @@ void getinstruction(void) {
     switch (len) {
     case 0: /* dlugosc nie znana*/
     {
+      char mnemcol;
+      mnemcol = i;
       while ((c = bufor[col]) == ' ' || c == tab)
         col++;
-      if (c == crt) {
+      if (c == crt || c == ';') {
         error("no operand");
         return;
       }
       i = col;
-      while (((c = bufor[col]) != ' ' || bufor[col + 1] != ' ') && c != ',' && c != tab && c != crt &&
-             c != ';' ////dodalej spr. ';' - poprawka bledu z lsr a i komentarzem
-      )
+      while (((c = bufor[col]) != ' ' || bufor[col + 1] != ' ') && c != tab && c != crt && c != ';')
         col++;
-      len = arglen(i, col) + 1;
+      if (bufor[col - 1] == ' ')
+        col--;
+      len = arglen(i, col, mnemoniki[mnemnr(mnemcol)].modes) + 1;
     }
     default:
       adres += len;
